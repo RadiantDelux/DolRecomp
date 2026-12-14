@@ -274,6 +274,14 @@ static DolIRValue branch_condition(Builder* b) {
     return binary(b, DOLIR_OP_AND, DOLIR_TYPE_I1, ctr_ok, cr_ok);
 }
 
+// A halfword swap lands in the high half of the i32; shift it back down.
+static DolIRValue byte_reverse(Builder* b, DolIRValue value, unsigned width) {
+    value = unary(b, DOLIR_OP_BSWAP, DOLIR_TYPE_I32, value);
+    if (width == 2)
+        value = binary(b, DOLIR_OP_LSHR, DOLIR_TYPE_I32, value, c32(b, 16));
+    return value;
+}
+
 static DolIRValue effective_address(Builder* b, bool indexed, bool update) {
     DolIRValue base = (b->inst->rA == 0 && !update) ? c32(b, 0) : gpr(b, b->inst->rA);
     DolIRValue offset = indexed ? gpr(b, b->inst->rB) : c32(b, (u32)(s32)b->inst->simm);
@@ -681,12 +689,12 @@ static bool lower_memory(Builder* b) {
         if (load) {
             DolIRValue value = guest_load(b, address, width, sign);
             if (reverse)
-                value = unary(b, DOLIR_OP_BSWAP, DOLIR_TYPE_I32, value);
+                value = byte_reverse(b, value, width);
             set_gpr(b, i->rD, value);
         } else {
             DolIRValue value = gpr(b, i->rS);
             if (reverse)
-                value = unary(b, DOLIR_OP_BSWAP, DOLIR_TYPE_I32, value);
+                value = byte_reverse(b, value, width);
             guest_store(b, address, value, width);
         }
         if (update)

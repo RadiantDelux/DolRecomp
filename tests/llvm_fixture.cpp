@@ -896,7 +896,13 @@ int main(int argc, char **argv) {
   CHECK(add_chunk(&splitCallee, split_callee_words, 2, 0x80004100u));
   CHECK(add_chunk(&splitCaller, split_memory_caller_words, 5, 0x80004500u));
   CHECK(add_chunk(&splitCallee, split_memory_callee_words, 4, 0x80004600u));
-  DolLLVMFunctionRange splitRanges[4]{};
+  // lhbrx r6 from 0x608, sthbrx r6 to 0x60C.
+  const u32 halfword_reverse_words[] = {
+      0x3C808000u, 0x38A00608u, xform(790, 6, 4, 5),
+      0x38A0060Cu, xform(918, 6, 4, 5), 0x4E800020u,
+  };
+  CHECK(add_chunk(&splitCallee, halfword_reverse_words, 6, 0x80004700u));
+  DolLLVMFunctionRange splitRanges[5]{};
   splitRanges[0].start = 0x80004000u;
   splitRanges[0].end = 0x80004014u;
   splitRanges[1].start = 0x80004100u;
@@ -905,6 +911,8 @@ int main(int argc, char **argv) {
   splitRanges[2].end = 0x80004514u;
   splitRanges[3].start = 0x80004600u;
   splitRanges[3].end = 0x80004610u;
+  splitRanges[4].start = 0x80004700u;
+  splitRanges[4].end = 0x80004718u;
   CHECK(
       dolllvm_analyze_function_abi(&splitCaller.functions[0], &splitRanges[0]));
   CHECK(
@@ -913,13 +921,15 @@ int main(int argc, char **argv) {
       dolllvm_analyze_function_abi(&splitCaller.functions[1], &splitRanges[2]));
   CHECK(
       dolllvm_analyze_function_abi(&splitCallee.functions[1], &splitRanges[3]));
+  CHECK(
+      dolllvm_analyze_function_abi(&splitCallee.functions[2], &splitRanges[4]));
   CHECK((splitRanges[3].abi_flags & DOLLLVM_FUNCTION_ABI_NATIVE_MEMORY) != 0);
   DolLLVMCallEdge splitEdges[2]{};
   splitEdges[0].caller_start = 0x80004000u;
   splitEdges[0].callee_address = 0x80004100u;
   splitEdges[1].caller_start = 0x80004500u;
   splitEdges[1].callee_address = 0x80004600u;
-  CHECK(dolllvm_propagate_function_abis(splitRanges, 4, splitEdges, 2));
+  CHECK(dolllvm_propagate_function_abis(splitRanges, 5, splitEdges, 2));
   DolLLVMOptions splitOptions{};
   splitOptions.optimization_level = 2;
   splitOptions.verify = 1;
@@ -927,7 +937,7 @@ int main(int argc, char **argv) {
   splitOptions.ram_size = GC_MAIN_RAM_SIZE;
   splitOptions.mem2_size = WII_MEM2_SIZE;
   splitOptions.function_ranges = splitRanges;
-  splitOptions.function_range_count = 4;
+  splitOptions.function_range_count = 5;
   const std::string splitCallerObject = std::string(argv[1]) + ".abi.caller";
   const std::string splitCalleeObject = std::string(argv[1]) + ".abi.callee";
   const std::string splitCallerIR = std::string(argv[2]) + ".abi.caller";

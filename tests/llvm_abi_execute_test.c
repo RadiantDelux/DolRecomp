@@ -4,6 +4,7 @@
 
 void func_80004000(CPUState *cpu);
 void func_80004500(CPUState *cpu);
+void func_80004700(CPUState *cpu);
 
 static bool block_callee(CPUState *cpu, u32 address) {
   if (address != PPC_HOST_CALL_NATIVE_REGION_QUERY)
@@ -63,6 +64,17 @@ int main(void) {
   CHECK(cpu.lr == 0x8000400Cu);
   CHECK(cpu.gpr[3] == 41u);
   CHECK(cpu.gpr[4] == 20u);
+
+  cpu.pc = 0x80004700u;
+  cpu.lr = 0x81234567u;
+  cpu.host_call = NULL;
+  cpu.downcount = 1000;
+  mem_write32(&cpu, GC_RAM_BASE + 0x608u, 0xABCD1234u);
+  mem_write32(&cpu, GC_RAM_BASE + 0x60Cu, 0x55555555u);
+  func_80004700(&cpu);
+  CHECK(cpu.gpr[6] == 0x0000CDABu);
+  CHECK(mem_read32(&cpu, GC_RAM_BASE + 0x60Cu) == 0xABCD5555u);
+  CHECK(cpu.pc == 0x81234564u);
   cpu_free(&cpu);
   return 0;
 }
